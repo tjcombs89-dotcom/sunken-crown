@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sunken Crown</title>
+<meta name="claude:search" content="A 3D isometric action roguelike set in Plato's Atlantis on its last day. Fight inward through three acts, one for each ring of the city, and nine districts to Poseidon's temple, trying to stop the rich inventor Kallias before his Portion Engine drains the power that holds the island up. Survive hordes of bronze machines while attacks and abilities fire on their own, dodge earthquakes, collect weapons and armour for the chest, buy upgrades and unlock six classes at the fountain court. Horde survival, survivors-like, bullet heaven, ARPG.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Forum&display=swap">
+<style>
+:root{color-scheme:light;--ink:#17304a;--dim:#4c6072;--gold:#a87414;--lapis:#17568c;--ivory:#f8f3e7}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%}body{margin:0;overflow:hidden;background:#0a4a78;color:var(--ink);font:17px/1.4 "Alegreya Sans",system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}#over,#blood{pointer-events:none}
+h1,h2,h3{font-family:"Forum",Georgia,serif;font-weight:400;margin:0;line-height:1.08;color:var(--ink)}p{margin:0}
+button{font:inherit;color:inherit;cursor:pointer;min-height:44px;border:1px solid #c79a45;background:linear-gradient(#fffdf6,#efe5cf);padding:8px 16px;border-radius:3px}button:hover:not(:disabled){background:#fffdf6;box-shadow:0 0 0 2px #dba93f}button:focus-visible{outline:3px solid var(--lapis);outline-offset:2px}button:disabled{opacity:.62;cursor:default}
+button.main{background:linear-gradient(#1f6cab,#134a7c);color:#fff;border-color:#dba93f}button.main:hover{background:#1f6cab!important}
+#blood{position:fixed;inset:0;opacity:0;box-shadow:inset 0 0 120px 26px #e02418}#blood.on{animation:b .4s}@keyframes b{0%{opacity:.7}100%{opacity:0}}
+#load{position:fixed;inset:0;display:grid;place-content:center;font:42px "Forum",Georgia,serif;color:#fff;background:#0a4a78}
+#hud{position:fixed;inset:0;pointer-events:none}#hud button{pointer-events:auto}
+#xp{position:absolute;inset:0 0 auto;height:11px;background:#123a5e;border-bottom:2px solid #dba93f}#xpfill{height:100%;background:linear-gradient(#7eeaff,#149bd4)}
+#top{position:absolute;top:22px;left:0;right:0;text-align:center}#clock{display:inline-block;font:36px/1 "Forum",Georgia,serif;padding:7px 22px 6px;background:var(--ivory);border:2px solid #dba93f;border-radius:4px;box-shadow:0 3px 12px #0b2a4455}
+#boss{width:min(520px,72vw);margin:8px auto 0;padding:5px 12px 9px;background:#f8f3e7ee;border:1px solid #dba93f;border-radius:4px}#boss div{height:12px;background:#c9bda3;margin-top:3px;border-radius:6px;overflow:hidden}#bossfill{display:block;height:100%;background:linear-gradient(#ff4a5e,#b80f2c)}
+#tally{position:absolute;top:22px;left:18px;display:grid;gap:1px;padding:6px 14px;background:#f8f3e7ee;border:1px solid #dba93f;border-radius:4px;color:var(--dim)}#tally b{color:var(--ink);font-size:19px}
+#tr{position:absolute;top:22px;right:18px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+#base{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);display:flex;align-items:flex-end;gap:14px}
+#orb{position:relative;width:104px;height:104px;flex:none;border-radius:50%;background:#eadfca;border:6px solid #dba93f;box-shadow:0 0 0 2px #8d6216,0 0 0 6px #f8f3e7,0 0 0 8px #dba93f,0 8px 22px #0b2a4488;overflow:hidden}
+#hpfill{position:absolute;inset:auto 0 0;background:linear-gradient(#ff5a48,#b4121f);transition:height .15s}#orb::after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 34% 22%,#fffc,transparent 30%),radial-gradient(circle,transparent 55%,#5a101044 78%)}#hptext{position:absolute;inset:0;display:grid;place-items:center;font-size:25px;font-weight:700;z-index:1;color:#fff;text-shadow:0 1px 4px #4a0810,0 0 3px #4a0810}
+#belt{display:flex;gap:6px;flex-wrap:wrap;max-width:min(500px,60vw)}.slot{position:relative;width:46px;height:46px;background:linear-gradient(#fffdf6,#e9dcc0);border:2px solid #dba93f;border-radius:4px;padding:7px;color:var(--lapis)}.slot i{position:absolute;right:3px;bottom:-2px;font-style:normal;font-weight:700;font-size:14px;color:var(--ink)}.slot.gear{background:linear-gradient(#1f6cab,#134a7c);color:#ffe2a0}
+svg{display:block;width:100%;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+#lvlbox{display:grid;gap:6px;justify-items:start}#lvlbox>span{padding:2px 12px;background:#f8f3e7ee;border:1px solid #dba93f;border-radius:4px}#lvl{font-size:19px}
+#toast{position:absolute;top:21%;left:16px;right:16px;text-align:center;opacity:0;transition:opacity .5s;color:#fff;text-shadow:0 2px 3px #0b2a44,0 0 14px #0b2a44,0 0 26px #0b2a44}#toast.on{opacity:1}#toast strong{display:block;font:44px/1.1 "Forum",Georgia,serif}#toast span{font-size:19px}
+#pad{display:none;position:absolute;left:20px;bottom:128px;width:132px;height:132px;border-radius:50%;border:3px solid #dba93fcc;background:#f8f3e766;pointer-events:auto;touch-action:none}#nub{position:absolute;inset:34px;border-radius:50%;background:radial-gradient(#ffe9b8,#c78f2a)}
+#screen{position:fixed;inset:0;overflow:auto;display:grid;place-items:center;padding:20px 16px;background:#0b3a6099}
+.ups{display:grid;gap:0 28px}.ups.grid{grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));margin-top:14px}.up strong{font-size:18px}.up span{color:var(--dim);font-size:15.5px;line-height:1.3}
+#screen.athub{display:block;padding:0;background:none;pointer-events:none;overflow:hidden}#screen.athub button{pointer-events:auto}
+.brand{position:absolute;top:0;left:0;padding:26px 40px 60px 32px;width:min(640px,100%);padding-bottom:120px;background:radial-gradient(farthest-side at 0 0,#f8f3e7fa 66%,#f8f3e700)}.brand h1{font-size:clamp(40px,5vw,62px)}.brand p{color:#2b4257;font-size:17px;margin-top:6px;max-width:350px}
+.tag{position:absolute;left:0;top:0;display:grid;justify-items:center;padding:4px 14px 5px;line-height:1.15;background:#f8f3e7e8;border-color:#dba93f;white-space:nowrap}.tag strong{font:21px/1.1 "Forum",Georgia,serif}.tag span{font-size:14.5px;color:var(--dim)}.tag{transition:opacity .3s}.flying .tag{opacity:0;visibility:hidden}.tag.sel{background:#134a7c;color:#fff}.tag.sel span{color:#d6ebfa}.tag.shut{background:#d9d6cfe0;color:#4a5058}.tag.shut.sel{background:#4a5560;color:#fff}.tag.place{background:#fffaf0f2;border-width:2px}
+.dock{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:min(900px,calc(100% - 24px));display:flex;gap:24px;align-items:center;padding:16px 24px;background:linear-gradient(#fdfaf1f5,#f0e7d3f5);border:2px solid #dba93f;border-radius:5px;box-shadow:0 10px 34px #06223c77}.step{display:none;min-width:46px;min-height:44px;padding:0;font-size:24px}.who{flex:1}.who h2{font-size:30px}.who p{color:var(--dim)}.nums{display:flex;flex-wrap:wrap;gap:2px 18px;margin-top:4px;color:var(--dim)}.nums b{color:var(--ink);font-size:19px}.acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:330px}.acts .main{flex:1 0 100%;font-size:20px}
+#screen.atmap{background:none;place-items:center start;padding-left:clamp(12px,3vw,44px)}.panel.map{width:min(760px,100%)}.chart{display:grid;grid-template-columns:minmax(240px,340px) 1fr;gap:26px;margin-top:14px;align-items:center}.rings{position:relative;aspect-ratio:1}.rings svg{fill:none}.node{position:absolute;transform:translate(-50%,-50%);width:44px;min-height:44px;height:44px;padding:0;background:none!important;border:0;box-shadow:none!important;color:#fff;font-weight:700;isolation:isolate}.node::before{content:"";position:absolute;inset:8px;border-radius:50%;background:#134a7c;border:2px solid #fff;z-index:-1}.node:disabled{opacity:1}.node:disabled::before{background:#7d8790;border-color:#d8d2c4}.node.won::before{background:#b8322a}.node.sel::before{inset:4px;box-shadow:0 0 0 3px #dba93f}
+.brief{display:grid;gap:8px;justify-items:start}.brief h3{font-size:31px}.brief .act,.brief .done{color:var(--dim)}.brief .main{margin-top:6px;min-width:180px;font-size:20px}.opens{color:var(--lapis)!important;font-weight:700}
+.slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:18px 22px;margin-top:16px}.slots h3{display:flex;align-items:center;gap:8px;font-size:23px;margin-bottom:6px}.slots h3 svg{width:24px;color:var(--lapis)}.none{color:var(--dim)}.piece{position:relative;width:100%;display:grid;text-align:left;margin-top:6px;padding:7px 62px 7px 12px}.piece span{color:var(--dim);font-size:15px;line-height:1.3}.piece em{position:absolute;right:12px;top:8px;font-style:normal;color:var(--lapis);font-weight:700}.piece.on,.piece.on:hover{background:linear-gradient(#1f6cab,#134a7c)!important;color:#fff}.piece.on span,.piece.on em{color:#d6ebfa!important}.haul{margin:14px 0}.haul h3{font-size:23px}
+#screen.black{background:#000;place-content:center;gap:34px;justify-items:center}#screen.black p{max-width:560px;color:#e9e2d0;font:25px/1.45 "Forum",Georgia,serif;opacity:0;animation:rise 2.4s 1s forwards}#screen.black p:nth-child(2){animation-delay:5.5s}#screen.black button{opacity:0;animation:rise 1.5s 11s forwards;background:none;color:#e9e2d0;border-color:#6d6656}@keyframes rise{to{opacity:1}}
+.picture{align-items:center;gap:14px}.picture button{min-width:48px;min-height:44px;font-size:22px;padding:0}.up{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid #dccba4}.up div{flex:1;display:grid}.up svg{width:30px;flex:none;color:var(--lapis)}.up button{min-width:124px}.pips{color:var(--gold)!important}
+.panel{width:min(940px,100%);padding:30px clamp(18px,3vw,38px);background:linear-gradient(#fdfaf1,#f0e7d3);border:3px solid #dba93f;border-radius:5px;outline:1px solid #c79a45;outline-offset:-10px;box-shadow:0 20px 70px #06223c}.panel h2{font-size:40px;text-align:center}.panel>p{text-align:center;color:var(--dim);margin-top:4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:18px}.card{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:18px 14px 30px}.card strong{font:26px/1.1 "Forum",Georgia,serif}.card em{font-style:normal;color:var(--dim);font-size:15px;margin-bottom:6px}.card small{font-size:14px;color:var(--dim);margin-top:6px}.card.rare{background:linear-gradient(#e6f5fb,#c5e3f0);border-color:#2b84b4}.card kbd{position:absolute;bottom:6px;font:14px "Alegreya Sans",sans-serif;color:var(--dim)}.glyph{width:48px;margin-bottom:6px;color:var(--gold)}.card.rare .glyph{color:var(--lapis)}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}ul{list-style:none;margin:6px 0 14px;padding:0}li{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #dccba4;padding:3px 0}li span{color:var(--dim)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:26px;margin-top:16px}.cols h3{font-size:23px}.gearline{display:flex;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid #dccba4}.gearline svg{width:28px;flex:none;color:var(--lapis)}.gearline span{display:block;color:var(--dim);font-size:15px}.end{width:min(480px,100%)}
+@media(pointer:coarse){#pad{display:block}}
+@media(max-width:700px){#base{left:18px;right:14px;transform:none}#orb{width:78px;height:78px;border-width:4px}#belt{max-width:none}.slot{width:36px;height:36px;padding:4px}#top{top:88px}#clock{font-size:26px;padding:5px 14px}#toast strong{font-size:32px}#toast{top:26%}#tally{left:10px;padding:4px 9px}#tr{right:10px;gap:5px}#tr button{padding:6px 9px;font-size:15px}.brand{padding:16px 18px 40px}.brand h1{font-size:36px}.brand p{font-size:15.5px}.brand{background:linear-gradient(#f8f3e7fa 62%,#f8f3e700);width:100%}.brand p{max-width:none}.tag:not(.sel){display:none}.step{display:block!important}.name{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:center}.nums{justify-content:center}.who p{text-align:center}.dock{flex-direction:column;align-items:stretch;gap:10px;padding:12px 16px}.who h2{font-size:25px}.acts{max-width:none}.acts button{flex:1}.chart{grid-template-columns:1fr}.rings{max-width:300px;margin:auto;width:100%}.card{padding:12px 12px 26px}.glyph{width:32px;margin:0}.cards{gap:8px}}
+@media(prefers-reduced-motion:reduce){#blood.on{animation:none}#toast{transition:none}#screen.black p,#screen.black button{animation:none;opacity:1}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="view" aria-label="Game view"></canvas><canvas id="over" aria-hidden="true"></canvas><div id="blood"></div>
+<div id="hud" hidden>
+  <div id="xp"><div id="xpfill"></div></div>
+  <div id="tally"><span><b id="kills">0</b> slain</span><span><b id="pearls">0</b> drachmae</span></div>
+  <div id="top"><div id="clock"></div><div id="boss" hidden><span id="bossname"></span><div><span id="bossfill"></span></div></div></div>
+  <div id="tr"><button id="autob">Auto-aim on</button><button id="pauseb">Pause</button></div>
+  <div id="toast" role="status"></div>
+  <div id="pad"><div id="nub"></div></div>
+  <div id="base"><div id="orb"><div id="hpfill"></div><div id="hptext"></div></div><div id="lvlbox"><span>Level <b id="lvl">1</b></span><div id="belt"></div></div></div>
+</div>
+<div id="screen" hidden></div>
+<div id="load">Waking the machines…</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
