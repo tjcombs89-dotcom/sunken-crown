@@ -5,6 +5,7 @@ export const G = {
   foes: [], shots: [], gems: [], things: [], zones: [], timers: [], teles: [],
   shake: 0, hitstop: 0, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
 };
+export const tide = { on: false };   // true while the district lies under the sea: heat boils, sound replaces lightning, everything floats
 export const T = 2, N = 100;   // world units per tile, tiles per side
 let s = 1;
 export const seed = v => { s = v >>> 0 || 1; };

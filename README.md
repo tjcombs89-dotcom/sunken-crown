@@ -3,6 +3,8 @@ Isometric horde-survival roguelike in the ringed Atlantis of Plato's Critias, in
 - **The last day:** three acts of three runs, one act per ring, lead inward to Poseidon's temple. There Kallias, a mad genius inventor, hammers the bedrock with his Portion Engine. Every blow is an earthquake. You try to stop him, and fail.
 - **Under the sea:** Atlantis has sunk, and the Engine is still running. Ten more runs lead back through the drowned rings to stop him before Greece is next.
 
+Each class has three skills of its own: one from the start of every run, two offered at level-ups. Under the sea the skills change to suit the water: heat boils it, sound and collapsing bubbles take the place of lightning, and vents open where fire used to fall.
+
 Between runs, a fountain court holds the seven classes, the upgrades, the chest of gear and the story so far.
 
 ## Download and play
@@ -22,6 +24,7 @@ Get the latest version from the [Releases page](https://github.com/tjcombs89-dot
 | `src/reef.js` | Coral, kelp, fish and the bell of air |
 | `src/data.js` | Acts, districts, what is heard during runs, classes, traits, abilities, gear, foes: nearly all tuning |
 | `src/combat.js` | Hero, horde, abilities, Lords, tremors, pickups, wave schedule |
+| `src/skills.js` | The skills that belong to one class. Names, damage and underwater versions of every skill are in `data.js` |
 | `src/plan.js` | Ground plan of the hub and each district: shores, canals, bridges, lawns, furniture |
 | `src/city.js` | Quays, towers, gatehouses, ships, clouds and other architecture |
 | `src/world.js` | Materials and shaders, level assembly, collision, pathfinding |

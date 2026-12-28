@@ -3,8 +3,8 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { G, clamp, lerp, dist, loadMeta, saveMeta } from './state.js';
-import { HALLS, HALF, isEnd, sunk, TRAITS, TRAIT_MAX, ABILITIES, ABILITY_MAX, ABILITY_SLOTS, GEAR, SLOTS, RANKS, statLine, xpNeed } from './data.js';
+import { G, clamp, lerp, dist, loadMeta, saveMeta, tide } from './state.js';
+import { HALLS, HALF, isEnd, sunk, TRAITS, TRAIT_MAX, ABILITIES, ABILITY_MAX, ABILITY_SLOTS, here, own, GEAR, SLOTS, RANKS, statLine, xpNeed } from './data.js';
 import { generate, buildLevel, disposeLevel, uTime, uAir, uHero, uQuake, uSea, env, flood, glow, cullLevel, finish } from './world.js';
 import { AtmosPass } from './atmos.js';
 import * as FX from './fx.js';
@@ -14,7 +14,7 @@ import { ui, gearLines, setActions } from './ui.js';
 import { SCENES } from './story.js';
 import { input, initInput, poll, took } from './input.js';
 import { LITE, TEST, firstTier, saveTier } from './device.js';
-import { initAudio, sfx, toggleMute } from './audio.js';
+import { initAudio, sfx, toggleMute, water } from './audio.js';
 
 const $ = i => document.getElementById(i), canvas = $('view'), ov = $('over');
 G.meta = loadMeta(); G.ui = ui;
@@ -55,7 +55,7 @@ let culled = null; renderer.shadowMap.autoUpdate = false; addEventListener('resi
 
 const COOL = new THREE.Color(0x4a6a9a), LOW = new THREE.Color(0xffa860), FIRE = new THREE.Color(0xff8a3c); let warm = 0, mesh; const classes = {};
 function load(hall, seed) {
-  FX.clearFx(); CB.clearAll(); if (mesh) { scene.remove(mesh); disposeLevel(mesh); } G.hall = hall; const L = G.level = generate(hall, seed), b = L.biome, sea = !!b.sea; uSea.value = sea ? 1 : 0; scene.background.set(sea ? 0x02202a : 0x0a4a78); scene.environmentIntensity = sea ? .13 : .24; mesh = buildLevel(L); scene.add(mesh); finish(scene); culled = null; warm = 1.5;
+  FX.clearFx(); CB.clearAll(); if (mesh) { scene.remove(mesh); disposeLevel(mesh); } G.hall = hall; const L = G.level = generate(hall, seed), b = L.biome, sea = !!b.sea; uSea.value = sea ? 1 : 0; tide.on = sea; water(); scene.background.set(sea ? 0x02202a : 0x0a4a78); scene.environmentIntensity = sea ? .13 : .24; mesh = buildLevel(L); scene.add(mesh); finish(scene); culled = null; warm = 1.5;
   for (const k in classes) classes[k].end(); hemi.color.set(b.hemi[0]).lerp(COOL, .5); hemi.groundColor.set(b.hemi[1]).multiplyScalar(.6); hemi.intensity = b.hemiI * (hall < 0 ? .85 : .55); moon.color.set(b.sun).lerp(LOW, sea ? 0 : .16); moon.intensity = b.sunI * (hall < 0 ? 1.25 : 1.22); { const f = sea ? new THREE.Color(b.hemi[0]).multiplyScalar(.62) : new THREE.Color(b.aether).lerp(COOL, .8); if (LITE) scene.fog.color.copy(f).multiplyScalar(.55); else { const u = atmos.join.uniforms; u.uSunC.value.copy(moon.color).multiplyScalar(.3); u.uSky.value.copy(f).multiplyScalar(sea ? .34 : .16); u.uGlow.value.set(b.aether).multiplyScalar(.5); } } grade.uniforms.tint.value.set(...b.grade); if (LITE) { const t = new THREE.Color(...b.grade); hemi.color.multiply(t); moon.color.multiply(t); } const fm = glow(b.aether, 1.8);
   for (const s of lamps) { s.o = null; s.l.color.set(b.aether); s.f.clear(); for (let k = 0; k < 2; k++) { const f = new THREE.Mesh(flameG, fm); f.scale.setScalar(1 - k * .25); s.f.add(f); } }
   flood({ x: 0, z: 0 });
@@ -63,7 +63,7 @@ function load(hall, seed) {
 const flameG = new THREE.TorusGeometry(.62, .035, 5, 32);
 const focus = new THREE.Vector3();
 function start(hall) {
-  if (TEST) { G.meta.at = hall; saveMeta(); } G.time = 0; G.quake = 0; load(hall, (Math.random() * 1e9) | 0); const m = G.meta, H = HALLS[hall]; G.run = { t: 0, lvl: 1, xp: 0, kills: 0, pearls: 0, dealt: 0, traits: {}, abil: {}, cds: {}, gear: { ...m.loadout }, found: [], rerolls: (m.up.reroll || 0) + 1, pend: [], events: [], lord: null }; G.run.events = CB.schedule();
+  if (TEST) { G.meta.at = hall; saveMeta(); } G.time = 0; G.quake = 0; load(hall, (Math.random() * 1e9) | 0); const m = G.meta, H = HALLS[hall]; G.run = { t: 0, lvl: 1, xp: 0, kills: 0, pearls: 0, dealt: 0, traits: {}, abil: { [own(m.hero)[0].id]: 1 }, cds: {}, gear: { ...m.loadout }, found: [], rerolls: (m.up.reroll || 0) + 1, pend: [], events: [], lord: null }; G.run.events = CB.schedule();
   CB.makePlayer(m.hero); focus.set(0, 0, 0); G.level.chests.forEach(c => CB.thing('chest', c.x, c.z)); air = LITE || G.reduced || window.__test ? 0 : .62;
   const begin = () => { ui.screen(); $('hud').hidden = false; G.mode = 'play'; ui.toast(H.name, isEnd(hall) ? H.sea ? 'Break the heart of the Engine.' : 'Do not let the hammer fall.' : `Hold out until ${H.lordName} comes, and win the way inward.`); }; if (tells(hall)) { G.mode = 'scene'; ui.scene(hall, begin); } else begin();
 }
@@ -82,14 +82,15 @@ setActions({ picture: d => { if (d) { setTier(Math.max(0, tier + d)); saveTier(t
 G.gainXp = n => { const r = G.run; r.xp += n * (1 + G.player.s.xp); while (r.xp >= xpNeed(r.lvl)) { r.xp -= xpNeed(r.lvl); r.lvl++; r.pend.push('level'); CB.recalc(); sfx('level'); FX.wave(G.player.x, G.player.z, 4, 0xf0a010, .5); } };
 const byId = (a, i) => a.find(x => x.id === i);
 function rollLevel() {
-  const r = G.run, ab = Object.keys(r.abil), pool = []; const early = !ab.length;
-  for (const a of ABILITIES) { const l = r.abil[a.id] || 0; if (l ? l < ABILITY_MAX : ab.length < ABILITY_SLOTS) pool.push({ a, w: early ? 6 : l ? 1.7 : r.lvl > ab.length * 4 ? 1.8 : .5 }); }
+  const r = G.run, mine = own(G.meta.hero), ab = Object.keys(r.abil).filter(k => k !== mine[0].id), pool = []; const early = !ab.length;      // the skill a class starts with does not use up a place
+  for (const a of ABILITIES) { if (a.cls && a.cls !== G.meta.hero) continue; const l = r.abil[a.id] || 0; if (l ? l < ABILITY_MAX : ab.length < ABILITY_SLOTS) pool.push({ a, w: (early && !l ? 6 : l ? 1.7 : r.lvl > ab.length * 4 ? 1.8 : .5) * (a.cls && !l ? 3 : 1) }); }
   for (const t of TRAITS) if ((r.traits[t.id] || 0) < TRAIT_MAX && (!t.only || t.only.includes(G.meta.hero))) pool.push({ t, w: r.traits[t.id] ? 1.2 : 1 });
   const out = []; while (out.length < 3 && pool.length) { let s = Math.random() * pool.reduce((x, y) => x + y.w, 0), i = 0; while (i < pool.length - 1 && (s -= pool[i].w) > 0) i++; out.push(pool.splice(i, 1)[0]); } return out;
 }
 function levelUp() {
   const r = G.run, o = rollLevel(); if (!o.length) { CB.heal(30); return; }
-  ui.choose(`Level ${r.lvl - r.pend.filter(x => x === 'level').length}`, null, o.map(({ a, t }) => a ? { name: a.name, icon: a.id, rare: 1, tag: r.abil[a.id] ? `Ability, rank ${r.abil[a.id] + 1}` : 'New ability', lines: [r.abil[a.id] ? a.up : a.d] } : { name: t.name, icon: 'trait', tag: r.traits[t.id] ? `Trait, ${r.traits[t.id]} of ${TRAIT_MAX} held` : 'Trait', lines: Object.entries(t.s).map(statLine) }),
+  const say = ({ a }) => { const q = here(a), l = r.abil[a.id]; return { name: q.name, icon: q.icon || a.id, rare: 1, tag: (a.cls ? 'Class skill' : l ? 'Ability' : 'New ability') + (l ? `, rank ${l + 1}` : ''), lines: [l ? q.up : q.d] }; };
+  ui.choose(`Level ${r.lvl - r.pend.filter(x => x === 'level').length}`, null, o.map(({ a, t }) => a ? say({ a }) : { name: here(t).name, icon: 'trait', tag: r.traits[t.id] ? `Trait, ${r.traits[t.id]} of ${TRAIT_MAX} held` : 'Trait', lines: Object.entries(t.s).map(statLine) }),
     i => { const { a, t } = o[i]; if (a) r.abil[a.id] = (r.abil[a.id] || 0) + 1; else r.traits[t.id] = (r.traits[t.id] || 0) + 1; CB.recalc(); }, [{ label: `Reroll (${r.rerolls} left)`, off: r.rerolls < 1, fn: () => { r.rerolls--; r.pend.unshift('again'); } }]);
 }
 function offerGear() {
