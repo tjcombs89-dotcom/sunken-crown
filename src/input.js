@@ -1,10 +1,10 @@
 // Keyboard + mouse, and touch (left stick). Systems only read `input`.
 export const input = { x: 0, y: 0, mx: 0, my: 0, touch: false, pressed: new Set() };
-const keys = new Set(), MAP = { KeyF: 'use', KeyE: 'use', KeyT: 'auto', Escape: 'pause', Tab: 'pause', KeyM: 'mute' };
+const keys = new Set(), MAP = { KeyF: 'use', KeyE: 'use', KeyT: 'auto', Escape: 'pause', Tab: 'pause', KeyM: 'mute', Space: 'roll', ShiftLeft: 'roll', ShiftRight: 'roll' };
 export const took = k => input.pressed.delete(k);
 export function initInput(canvas, first) {
   const go = () => first();
-  addEventListener('keydown', e => { go(); if (e.target.closest?.('button') && (e.code === 'Space' || e.code === 'Enter')) return; if (MAP[e.code]) { e.preventDefault(); if (!e.repeat) input.pressed.add(MAP[e.code]); } if (/^Arrow/.test(e.code)) e.preventDefault(); keys.add(e.code); });
+  addEventListener('keydown', e => { go(); if (e.target.closest?.('#hud button')) e.target.blur(); else if (e.target.closest?.('button') && (e.code === 'Space' || e.code === 'Enter')) return; if (MAP[e.code]) { e.preventDefault(); if (!e.repeat) input.pressed.add(MAP[e.code]); } if (/^Arrow/.test(e.code)) e.preventDefault(); keys.add(e.code); });
   addEventListener('keyup', e => keys.delete(e.code));
   addEventListener('blur', () => { keys.clear(); input.x = input.y = 0; });
   canvas.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { input.mx = e.clientX; input.my = e.clientY; input.touch = false; } });

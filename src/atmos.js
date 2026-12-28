@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { LITE } from './device.js';
-import { NOISE, uNoise, uFbm, uTime } from './world.js';
+import { NOISE, uNoise, uFbm, uTime, uSea } from './world.js';
 
 const C = THREE.ShaderChunk, ign = 'fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))';
 // ---------- shadows ----------
@@ -18,7 +18,7 @@ if(nb>0.){float R=clamp((shadowCoord.z-zb/nb)*620.,1.3,13.),z=shadowCoord.z-R*.0
 if (LITE) {
   C.fog_pars_vertex = '#ifdef USE_FOG\nvarying vec4 vMist;\n#endif'; C.fog_vertex = '#ifdef USE_FOG\nvec3 mw=(mvPosition.xyz-viewMatrix[3].xyz)*mat3(viewMatrix);vMist=vec4(length(mvPosition.xy*vec2(1.25,.9)),mw);\n#endif';
   C.fog_pars_fragment = '#ifdef USE_FOG\nuniform vec3 fogColor;uniform float fogNear,fogFar;varying vec4 vMist;\n#endif';
-  C.fog_fragment = '#ifdef USE_FOG\nfloat mt=fogFar*.25,mn=.62+.38*sin(vMist.y*.31+vMist.w*.12+mt)*sin(vMist.w*.37-mt*.8);gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,fogNear*mn*clamp(1.-vMist.z*.38,0.,1.3)*clamp(vMist.x*.07-.25,.18,1.));\n#endif';
+  C.fog_fragment = '#ifdef USE_FOG\nfloat mt=fogFar*.25,mn=.62+.38*sin(vMist.y*.31+vMist.w*.12+mt)*sin(vMist.w*.37-mt*.8);if(fogNear>5.){vec2 cq=(vMist.yw+vMist.z*.4)*.95;float ct=fogFar*.55,cx=cq.x+sin(cq.y*.9+ct)*.9,cy=cq.y+sin(cq.x*.8-ct*.8)*.9,ca=pow(1.-min(1.,abs(sin(cx)+sin(cy*1.2+cx*.4))*.75),3.)*(.5+.5*mn);gl_FragColor.rgb*=.92+ca*.75;gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*1.25,clamp(vMist.x*.045-.3,0.,.42));}gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,(fogNear>5.?fogNear-10.:fogNear)*mn*clamp(1.-vMist.z*.38,0.,1.3)*clamp(vMist.x*.07-.25,.18,1.));\n#endif';
   // no pass after the scene either: film grain and the closing contrast go here
   C.colorspace_fragment += `\n{vec3 q=gl_FragColor.rgb;q=mix(q,q*q*(3.-2.*q),.5);gl_FragColor.rgb=q+(${ign}-.5)*.022;}`;
 }
@@ -42,15 +42,18 @@ gl_FragColor=vec4(S,T,ao,L);if(!(dot(gl_FragColor,gl_FragColor)<1e6))gl_FragColo
     // The jitter repeats every four pixels, so a four by four average that respects depth removes it
     this.soft = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, vertexShader: VERT, uniforms: { t: { value: this.a.texture }, tDepth: this.half.uniforms.tDepth, uInv: this.half.uniforms.uInv, uFull: this.half.uniforms.uFull, uDir: this.half.uniforms.uDir, uPx: { value: new THREE.Vector2() } }, fragmentShader: `varying vec2 v;uniform sampler2D t;uniform vec3 uDir;uniform vec2 uPx;\n${RAY}
 void main(){float z=texture2D(tDepth,v).r;vec4 s=vec4(0.);float w=0.;for(int y=0;y<4;y++)for(int x=0;x<4;x++){vec2 u=v+(vec2(x,y)-1.5)*uPx;float k=1e-3+max(0.,1.-abs(texture2D(tDepth,u).r-z)*900.);s+=texture2D(t,u)*k;w+=k;}gl_FragColor=s/w;}` });
-    this.join = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, vertexShader: VERT, uniforms: { tScene: { value: this.full.texture }, t: { value: this.b.texture }, tDepth: this.half.uniforms.tDepth, uPx: this.soft.uniforms.uPx, uOn: { value: 1 }, uSunC: { value: new THREE.Color() }, uSky: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() } }, fragmentShader: `varying vec2 v;uniform sampler2D tScene,t,tDepth;uniform vec2 uPx;uniform float uOn;uniform vec3 uSunC,uSky,uGlow;
-void main(){vec4 c=texture2D(tScene,v);if(!(dot(c,c)<1e8))c=vec4(0.,0.,0.,1.);if(uOn>.5){float z=texture2D(tDepth,v).r,w=0.;vec4 s=vec4(0.);for(int y=0;y<2;y++)for(int x=0;x<2;x++){vec2 u=v+(vec2(x,y)-.5)*uPx;float k=1e-3+max(0.,1.-abs(texture2D(tDepth,u).r-z)*900.);s+=texture2D(t,u)*k;w+=k;}s/=w;
+    this.join = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, vertexShader: VERT, uniforms: { tScene: { value: this.full.texture }, t: { value: this.b.texture }, tDepth: this.half.uniforms.tDepth, uPx: this.soft.uniforms.uPx, uOn: { value: 1 }, uSea, uTime, uInv: this.half.uniforms.uInv, uFull: this.half.uniforms.uFull, uHero: this.half.uniforms.uHero, uSunC: { value: new THREE.Color() }, uSky: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() } }, fragmentShader: `varying vec2 v;uniform sampler2D tScene,t;uniform vec2 uPx;uniform float uOn,uSea,uTime;uniform vec3 uSunC,uSky,uGlow,uHero;
+${RAY}
+// Sunlight bent by the waves far above: bright threads that cross and drift
+float caus(vec2 q,float t){vec2 p=mod(q,6.28318)-250.,i=p;float c=1.;for(int n=0;n<4;n++){float k=t*(1.-3.5/float(n+1));i=p+vec2(cos(k-i.x)+sin(k+i.y),sin(k-i.y)+cos(k+i.x));c+=1./length(vec2(p.x/(sin(i.x+k)/.005),p.y/(cos(i.y+k)/.005)));}c=1.17-pow(c*.25,1.4);return min(1.6,pow(abs(c),8.));}
+void main(){vec4 c=texture2D(tScene,v);if(!(dot(c,c)<1e8))c=vec4(0.,0.,0.,1.);if(uSea>.5){vec3 P=at(v);float ca=caus((P.xz+P.y*.4)*.78,uTime*.42+20.);if(!(ca<9.))ca=0.;c.rgb*=mix(vec3(.8,.88,.94),vec3(1.75,2.5,2.5),smoothstep(.04,1.,ca));c.rgb=mix(c.rgb,uSky*1.5,smoothstep(9.,30.,length(P.xz-uHero.xz))*.42);}if(uOn>.5){float z=texture2D(tDepth,v).r,w=0.;vec4 s=vec4(0.);for(int y=0;y<2;y++)for(int x=0;x<2;x++){vec2 u=v+(vec2(x,y)-.5)*uPx;float k=1e-3+max(0.,1.-abs(texture2D(tDepth,u).r-z)*900.);s+=texture2D(t,u)*k;w+=k;}s/=w;
 float l=dot(c.rgb,vec3(.3,.59,.11)),ao=mix(s.b,1.,smoothstep(.7,1.5,l)*.85);c.rgb*=mix(vec3(ao),vec3(ao*.9,ao*.98,ao*1.12),1.-ao);c.rgb=c.rgb*mix(s.g,1.,.25)+uSunC*s.r+uSky*(1.-s.g)+uGlow*s.a;}gl_FragColor=vec4(c.rgb,1.);}` });
     this.quad = new FullScreenQuad();
   }
   setSize(w, h) { this.full.setSize(w, h); const a = Math.max(1, w >> 1), b = Math.max(1, h >> 1); this.a.setSize(a, b); this.b.setSize(a, b); this.half.uniforms.uPx.value.set(1 / w, 1 / h); this.half.uniforms.uFull.value.set(1 / w, 1 / h); this.soft.uniforms.uPx.value.set(1 / a, 1 / b); this.h = h; this.w = w; }
   render(r, write, read) {
     r.setRenderTarget(this.full); r.clear(); r.render(this.scene, this.cam); const sm = this.sun.shadow, u = this.half.uniforms, on = this.on && !!sm.map, go = (m, t) => { this.quad.material = m; r.setRenderTarget(t); this.quad.render(r); };
-    if (on) { const c = this.cam, k = 1.05 / (c.top - c.bottom); u.uInv.value.copy(c.matrixWorld).multiply(c.projectionMatrixInverse); c.getWorldDirection(u.uDir.value); u.uScale.value.set(k * this.h / this.w, k); u.tSun.value = sm.map.texture; u.uSun.value.copy(sm.matrix); go(this.half, this.a); go(this.soft, this.b); }
+    u.uInv.value.copy(this.cam.matrixWorld).multiply(this.cam.projectionMatrixInverse); if (on) { const c = this.cam, k = 1.05 / (c.top - c.bottom); c.getWorldDirection(u.uDir.value); u.uScale.value.set(k * this.h / this.w, k); u.tSun.value = sm.map.texture; u.uSun.value.copy(sm.matrix); go(this.half, this.a); go(this.soft, this.b); }
     this.join.uniforms.uOn.value = on ? 1 : 0; go(this.join, this.renderToScreen ? null : read);
   }
 }

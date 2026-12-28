@@ -24,11 +24,16 @@ public class MainActivity extends Activity {
     }
     private void open() {
         web = new WebView(this); web.setBackgroundColor(0xff0a4a78); web.setOverScrollMode(View.OVER_SCROLL_NEVER); web.setVerticalScrollBarEnabled(false); web.setHorizontalScrollBarEnabled(false);
-        WebSettings s = web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(false); s.setTextZoom(100); s.setSupportZoom(false);
-        web.setWebViewClient(new GameClient(this)); setContentView(web); immerse(); web.loadUrl("file:///android_asset/index.html");
+        WebSettings s = web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(false); s.setTextZoom(100); s.setSupportZoom(false); s.setUseWideViewPort(true); s.setLoadWithOverviewMode(false);
+        web.setWebViewClient(new GameClient(this)); setContentView(web); web.setOnApplyWindowInsetsListener(new Insets(this)); immerse(); web.loadUrl("file:///android_asset/index.html");
     }
     /** The system took the game's memory back: start it again instead of closing the app. */
     void restart() { WebView old = web; open(); old.destroy(); }
+
+    /** Tell the page how far the camera cutout reaches in from each side, in page pixels. */
+    int il, it, ir, ib;
+    void inset() { web.evaluateJavascript("(function(s){s.setProperty('--il','" + il + "px');s.setProperty('--it','" + it + "px');s.setProperty('--ir','" + ir + "px');s.setProperty('--ib','" + ib + "px');dispatchEvent(new Event('resize'))})(document.documentElement.style)", null); }
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) { super.onConfigurationChanged(c); immerse(); web.requestApplyInsets(); }
 
     private void immerse() { getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE); }
     @Override public void onWindowFocusChanged(boolean has) { super.onWindowFocusChanged(has); if (has) immerse(); }
@@ -36,6 +41,17 @@ public class MainActivity extends Activity {
     @Override protected void onResume() { super.onResume(); web.onResume(); immerse(); }
     @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
     @Override public void onBackPressed() { BackResult r = new BackResult(this); web.evaluateJavascript("(function(){var g=window.__game;if(!g)return 0;if(g.G.mode==='title'&&!document.querySelector('#screen .panel'))return 0;dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',key:'Escape',bubbles:true,cancelable:true}));dispatchEvent(new KeyboardEvent('keyup',{code:'Escape',key:'Escape'}));return 1})()", r); }
+}
+
+class Insets implements View.OnApplyWindowInsetsListener {
+    private final MainActivity a; Insets(MainActivity a) { this.a = a; }
+    @Override public android.view.WindowInsets onApplyWindowInsets(View v, android.view.WindowInsets w) {
+        int[] o = new int[4]; if (Build.VERSION.SDK_INT >= 28) try {
+            Object c = w.getClass().getMethod("getDisplayCutout").invoke(w); String[] n = { "Left", "Top", "Right", "Bottom" }; float d = a.getResources().getDisplayMetrics().density;
+            if (c != null) for (int i = 0; i < 4; i++) o[i] = Math.round((Integer) c.getClass().getMethod("getSafeInset" + n[i]).invoke(c) / d);
+        } catch (Exception e) { /* no cutout information: nothing to keep clear of */ }
+        a.il = o[0]; a.it = o[1]; a.ir = o[2]; a.ib = o[3]; a.inset(); return v.onApplyWindowInsets(w);
+    }
 }
 
 class BackResult implements android.webkit.ValueCallback<String> {
@@ -46,5 +62,6 @@ class BackResult implements android.webkit.ValueCallback<String> {
 class GameClient extends WebViewClient {
     private final MainActivity a; GameClient(MainActivity a) { this.a = a; }
     @Override public boolean shouldOverrideUrlLoading(WebView v, String url) { return true; }
+    @Override public void onPageFinished(WebView v, String url) { a.inset(); }
     public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { a.restart(); return true; }
 }

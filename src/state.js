@@ -18,6 +18,6 @@ export const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const after = (t, fn) => G.timers.push({ t, fn });
 export const clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const KEY = 'sunken-crown-v2';
-export const loadMeta = () => { const d = { pearls: 0, up: {}, owned: [], rank: {}, loadout: {}, done: null, best: 0, runs: 0, hero: 'hoplite', auto: true }; const tidy = m => { m.done ||= Array.from({ length: (m.lords?.length || 0) * 3 }, (_, i) => i); return m; };   // saves from the three-hall version count each hall as an act
+export const loadMeta = () => { const d = { pearls: 0, up: {}, owned: [], rank: {}, loadout: {}, done: null, seen: [], best: 0, runs: 0, hero: 'hoplite', auto: true }; const tidy = m => { m.done ||= Array.from({ length: (m.lords?.length || 0) * 3 }, (_, i) => i); return m; };   // saves from the three-hall version count each hall as an act
   try { return tidy({ ...d, ...JSON.parse(localStorage.getItem(KEY) || '{}') }); } catch { return tidy(d); } };
 export const saveMeta = () => { try { localStorage.setItem(KEY, JSON.stringify(G.meta)); } catch {} };

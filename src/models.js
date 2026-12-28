@@ -1,7 +1,7 @@
 // Every creature is built from primitives here. Models face +z; limbs hang from pivots so they can be posed.
 // q is the segment count: crowds use a low one, heroes and Lords a high one.
 import * as THREE from 'three';
-import { env, mat, glow, mergeGeometries, uTime, DETAIL, BUMP } from './world.js';
+import { env, mat, glow, mergeGeometries, uTime, uSea, uDry, DETAIL, BUMP } from './world.js';
 import { uGrunge } from './grunge.js';
 import { lerp } from './state.js';
 import { HEROES } from './data.js';
@@ -134,6 +134,17 @@ const jelly = () => {
   return { root, body, legs, kind: 'jelly' };
 };
 // a caged star: hostile ones burn red, the player's guard burns cyan
+// The one thing down here that was never a machine, wearing plates it pulled off the others
+const angler = () => {
+  const root = new THREE.Group(), body = pivot(root, 0, 1.15, 0), old = q; q = 12; const s = mat(0x2a3a46, { roughness: .45 }), b = mat(0x6a7a70, { roughness: .6 }), m = metal(0xa87840, .34), t = mat(0xe8e4d0, { roughness: .3 }), e = glow(HOSTILE, 2), lure = glow(0xff5a7a, 2.4);
+  add(body, lathe('gulp', [[.001, -.95], [.16, -.9], [.4, -.55], [.6, -.05], [.62, .3], [.5, .6], [.36, .7]], 14), s, 0, 0, 0, .92, 1, 1.02, Math.PI / 2); add(body, ball(), mat(0x3a0c18, { roughness: .8 }), 0, 0, .52, .44, .4, .2);
+  add(body, geo('jaw', () => new THREE.SphereGeometry(1, 14, 7, 0, 6.2832, 1.6, 1.2)), b, 0, -.06, .32, .54, .52, .6, .28); for (const [y, n, up, r] of [[.24, 9, 1, .4], [-.24, 11, 0, .46]]) for (let k = 0; k < n; k++) { const a = (k / (n - 1) - .5) * 2.7; add(body, cone(5), t, Math.sin(a) * r, y + Math.cos(a) * .02 - (up ? .04 : 0), .42 + Math.cos(a) * .42, .04, k % 2 ? .22 : .32, .04, up ? Math.PI : 0); }
+  for (const x of [-1, 1]) { add(body, ball(), t, x * .42, .32, .36, .12); add(body, ball(), e, x * .45, .33, .43, .085); add(body, horn(.7, 1.2, .1, .01, 6, 4), s, x * .5, -.05, -.1, .8, .5, 1).rotation.set(.2, x * 2.2, x * -.4); }
+  add(body, lathe('collar', [[.6, 0], [.67, .03], [.67, .16], [.6, .2]], 14), m, 0, 0, .02, .95, 1, 1.05, Math.PI / 2); for (let k = 0; k < 4; k++) add(body, box(), m, 0, .58 - k * .1, -.05 - k * .2, .2 - k * .03, .06, .22, -.45); for (let k = 0; k < 4; k++) add(body, cone(4), s, 0, .72 - k * .1, -.1 - k * .22, .035, .4 - k * .05, .1, -.5);
+  add(body, horn(.85, 2.2, .035, .015, 10, 5), m, 0, .5, .1, 1).rotation.set(0, 0, 0); add(body, ball(), lure, 0, 1.13, 1.42, .13); add(body, ring(.1), m, 0, 1.13, 1.42, .14, .14, .14, Math.PI / 2);
+  const tail = pivot(body, 0, 0, -.8); add(tail, lathe('stalk', [[.17, 0], [.12, .25], [.07, .5], [.001, .55]], 9), s, 0, 0, .05, 1, 1, 1, -Math.PI / 2); for (const x of [-1, 1]) add(tail, horn(.6, 1.3, .11, .01, 6, 4), b, 0, 0, -.4, .35, 1, 1).rotation.set(x > 0 ? 3.4 : -.3, 0, x > 0 ? 0 : Math.PI);
+  q = old; return { root, body, tail, legs: [], kind: 'angler' };
+};
 const puffer = (c = 0xff4a1a) => {
   const root = new THREE.Group(), body = pivot(root, 0, 1, 0), m = metal(0xc89040, .24), d = metal(0xe0a850, .2), old = q; q = 12; add(body, ball(), glow(c, 1.7), 0, 0, 0, .3);
   for (const [r, x, y] of [[.56, 0, 0], [.6, Math.PI / 2, 0], [.64, 0, Math.PI / 2]]) { add(body, geo('band', () => new THREE.CylinderGeometry(1, 1, .13, 26, 1, true).rotateX(Math.PI / 2)), mat(0xc89040, { metalness: .85, roughness: .24, side: 2 }), 0, 0, 0, r, r, r, x, y); add(body, ring(.045), d, 0, 0, 0, r, r, r, x, y); }
@@ -147,7 +158,7 @@ export function creature(type) {
     add(g, cyl(6), wd, 0, 1.12, .35, .03, 1.2, .03, Math.PI / 2); add(g, cone(4), st, 0, 1.12, 1.05, .06, .26, .04, Math.PI / 2); return { root: g, legs: [], kind: 'prop' }; }
   if (type.startsWith('hero:')) { const l = HEROES[type.slice(5)].look; return humanoid({ ...l, q: 10 }); }
   if (type === 'kallias') return kallias();
-  if (type === 'crab') return crab(); if (type === 'jelly') return jelly(); if (type === 'puffer') return puffer(); if (type === 'guard') return puffer(0x20d0ff);
+  if (type === 'crab') return crab(); if (type === 'jelly') return jelly(); if (type === 'puffer') return puffer(); if (type === 'angler') return angler(); if (type === 'guard') return puffer(0x20d0ff);
   if (type === 'statue') return humanoid({ skin: 0xffffff, cloth: 0xffffff, metal: 0xffffff, trim: 0xffffff, hair: 0xffffff, cape: 0xffffff, shield: 1, core: 0xffffff, q: 10 });
   if (type === 'thrall') return humanoid({ auto: 1, skin: 0x8a5c38, cloth: 0x24507e, metal: 0xc08848, trim: 0xc89a50, crest: 0x1f4a78, eyes: HOSTILE, weapon: 'trident', edge: HOSTILE, core: HOSTILE, shield: 1, scale: 1.05, q: 7 });
   if (type === 'siren') return humanoid({ auto: 1, skin: 0xe6ded2, cloth: 0x5a3088, metal: 0xd8b060, eyes: HOSTILE, core: HOSTILE, hair: 0xe0d8cc, halo: 1, cape: 0x6a3a9a, scale: 1.1, q: 8 });
@@ -175,7 +186,7 @@ const _w = new THREE.Vector3();
 export function bake(type) {
   const m = creature(type), parts = [], P = new THREE.Vector3(); if (m.kind === 'human') { if (!type.startsWith('hero:')) m.hand.rotation.x = type === 'statue' ? Math.PI : -Math.PI / 2; m.armR.rotation.z = .12; m.armL.rotation.z = -.12; if (type === 'statue') { m.armR.rotation.set(-2.2, 0, .3); m.head.rotation.y = .4; m.legs[0].rotation.x = -.2; m.legs[1].rotation.x = .15; m.hand.add(weapon('trident')); } }
   m.root.updateMatrixWorld(true); const limb = new Map();
-  m.legs.forEach((l, i) => limb.set(l, m.kind === 'human' ? 1 + i : m.kind === 'crab' ? 7 + (i % 2) : 6)); if (m.armR) { limb.set(m.armR, 3); limb.set(m.armL, 4); } if (m.cape) limb.set(m.cape, 5); m.claws?.forEach(c => limb.set(c, 9));
+  m.legs.forEach((l, i) => limb.set(l, m.kind === 'human' ? 1 + i : m.kind === 'crab' ? 7 + (i % 2) : 6)); if (m.armR) { limb.set(m.armR, 3); limb.set(m.armL, 4); } if (m.cape) limb.set(m.cape, 5); if (m.tail) limb.set(m.tail, 10); m.claws?.forEach(c => limb.set(c, 9));
   m.root.traverse(o => {
     if (!o.isMesh) return; const g = LITE ? thin(o.geometry, o.getWorldScale(_w), type === 'crab' || type === 'talos' ? .15 : .11) : o.geometry.clone(); if (o.matrixWorld.determinant() < 0) throw new Error('mirrored part'); g.applyMatrix4(o.matrixWorld); g.deleteAttribute('uv'); if (!LITE && o.material.metalness < .4 && !o.material.emissive.getHex()) warp(g, .022, 5, 1, 2); let a = o, k = 0; while (a && !k) { if (limb.has(a)) { k = limb.get(a); a.getWorldPosition(P); } a = a.parent; }
     const n = g.attributes.position.count, t = o.material, c = t.color, e = t.emissiveIntensity * (t.emissive.getHex() ? 1 : 0), col = new Float32Array(n * 3), piv = new Float32Array(n * 4), em = new Float32Array(n * 3); for (let i = 0; i < n; i++) { col.set([c.r, c.g, c.b], i * 3); piv.set([P.x, P.y, P.z, k], i * 4); em.set([e, t.metalness, t.roughness], i * 3); }
@@ -185,17 +196,17 @@ export function bake(type) {
 }
 const VERT = `attribute vec4 aPiv;attribute vec3 aEm;attribute vec4 iA;attribute vec3 iRim;varying float vFl;varying vec3 vRim,vEm,vO;
 vec3 limb(vec3 p,bool n){float k=aPiv.w,a=0.;float s=sin(iA.x*3.2)*iA.y*.7;bool side=false;
-if(k==1.)a=s;else if(k==2.)a=-s;else if(k==3.)a=-s*.4-(iA.z<.5?iA.z*5.2:2.6-(iA.z-.5)*4.4);else if(k==4.)a=s*.5-.5;else if(k==5.)a=.15+iA.y*.5+sin(iA.x*2.)*.08;else if(k==6.)a=sin(iA.x*1.1+aPiv.x*5.)*.3;else if(k==9.)a=-iA.z*.9;else if(k>6.5){a=sin(iA.x*5.+k*3.+aPiv.z*4.)*.35*iA.y;side=true;}
+if(k==1.)a=s;else if(k==2.)a=-s;else if(k==3.)a=-s*.4-(iA.z<.5?iA.z*5.2:2.6-(iA.z-.5)*4.4);else if(k==4.)a=s*.5-.5;else if(k==5.)a=.15+iA.y*.5+sin(iA.x*2.)*.08;else if(k==6.)a=sin(iA.x*1.1+aPiv.x*5.)*.3;else if(k==9.)a=-iA.z*.9;else if(k==10.){a=sin(iA.x*4.5)*(.3+iA.y*.3);if(!n)p-=aPiv.xyz;float c=cos(a),d=sin(a);p.xz=vec2(p.x*c-p.z*d,p.x*d+p.z*c);return n?p:p+aPiv.xyz;}else if(k>6.5){a=sin(iA.x*5.+k*3.+aPiv.z*4.)*.35*iA.y;side=true;}
 if(k==0.)return p;if(!n)p-=aPiv.xyz;float c=cos(a),d=sin(a);if(side)p.xy=vec2(p.x*c-p.y*d,p.x*d+p.y*c);else p.yz=vec2(p.y*c-p.z*d,p.y*d+p.z*c);return n?p:p+aPiv.xyz;}
 `;
-const patch = (m, lit) => { m.onBeforeCompile = s => {
-  s.uniforms.uTime = uTime; s.uniforms.uGrunge = uGrunge; s.vertexShader = VERT + s.vertexShader.replace('#include <begin_vertex>', `vec3 transformed=limb(position,false);transformed.y+=abs(sin(iA.x*3.2))*.05*iA.y;vEm=aEm;vO=position;vFl=iA.w;vRim=iRim;`).replace('#include <beginnormal_vertex>', 'vec3 objectNormal=limb(normal,true);');
+const patch = (m, lit, sea = uSea) => { m.onBeforeCompile = s => {
+  s.uniforms.uTime = uTime; s.uniforms.uGrunge = uGrunge; s.uniforms.uSea = sea; s.vertexShader = VERT + s.vertexShader.replace('#include <begin_vertex>', `vec3 transformed=limb(position,false);transformed.y+=abs(sin(iA.x*3.2))*.05*iA.y;vEm=aEm;vO=position;vFl=iA.w;vRim=iRim;`).replace('#include <beginnormal_vertex>', 'vec3 objectNormal=limb(normal,true);');
   if (lit) s.fragmentShader = 'varying float vFl;varying vec3 vRim,vEm;\n#define DM vEm.y\n#define DR vEm.z\n#define DK .4\n' + DETAIL.head + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + DETAIL.color + 'if(vEm.x<.01)diffuseColor.rgb*=mix(.6,1.,smoothstep(-.1,1.,vO.y));').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(dR,.08,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=dM;').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + BUMP).replace('#include <emissivemap_fragment>', `float fr=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.);totalEmissiveRadiance+=vColor.rgb*vEm.x+vRim*(.12+fr*1.6)+vColor.rgb*${LITE ? '.05' : '.085'}*step(vEm.x,.01)+vec3(.62,.66,.78)*fr*.3+vec3(1.,.7,.5)*vFl*.28;`);
 }; m.customProgramCacheKey = () => 'crowd' + lit; return m; };
 export class Crowd {
   constructor(type, max, scene) {
     const g = bake(type); this.max = max; this.a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); this.r = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3); g.setAttribute('iA', this.a); g.setAttribute('iRim', this.r);
-    this.m = new THREE.InstancedMesh(g, patch(new THREE.MeshStandardMaterial({ vertexColors: true, side: 2, envMap: env.map, envMapIntensity: LITE ? .6 : .8 }), true), max); this.m.customDepthMaterial = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), false);
+    this.m = new THREE.InstancedMesh(g, patch(new THREE.MeshStandardMaterial({ vertexColors: true, side: 2, envMap: env.map, envMapIntensity: LITE ? .6 : .8 }), true, type.startsWith('hero:') ? uDry : uSea), max); this.m.customDepthMaterial = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), false);
     this.m.castShadow = this.m.receiveShadow = true; this.m.frustumCulled = false; this.m.count = 0; this.n = 0; scene.add(this.m);
   }
   put(x, y, z, ang, sc, phase, mv, atk, flash, rim, tilt = 0) {
