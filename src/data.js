@@ -57,7 +57,7 @@ const RUNS = [
 ];
 export const HALLS = RUNS.map(r => ({ ...ACTS[r.act], title: undefined, ...r }));
 // The first ten runs are the city's last day. The other ten walk the same rings on the sea floor, so each shares a ground plan with the run ten before it.
-export const HALF = 10, sunk = m => m.done.includes(HALF - 1), isEnd = i => i % HALF === HALF - 1;
+export const HALF = 10, sunk = m => m.at != null ? m.at >= HALF : m.done.includes(HALF - 1), isEnd = i => i % HALF === HALF - 1;
 export const HUB = { ...ACTS[2], name: 'The Fountain Court', decay: .12 }, HUB_SEA = { ...ACTS[6], name: 'The Bell of Air', decay: .4 };
 
 const won = n => m => m.done.includes(n);

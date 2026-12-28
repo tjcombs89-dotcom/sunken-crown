@@ -37,6 +37,8 @@ Get the latest version from the [Releases page](https://github.com/tjcombs89-dot
 - `main.js` holds the light levels, ACES exposure, bloom, closing grade and film grain.
 
 ## PC and Android apps
+`TEST=1 ./build-apps.sh …` makes a test version with everything unlocked and test tools in the pause menu; it installs beside the real game and keeps its own save.
+
 `./build-apps.sh <tools dir> <out dir>` bundles the game with its fonts and makes `SunkenCrown-Windows.zip` (Electron) and `SunkenCrown.apk` (WebView, Android 7 or later). Neither needs the network.
 - Tools dir: `npm i esbuild resedit @fontsource/forum @fontsource/alegreya-sans`, plus `win.zip`, an Electron release for win32-x64.
 - Ubuntu packages: `aapt apksigner zipalign dalvik-exchange libandroid-23-java`.

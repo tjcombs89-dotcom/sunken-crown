@@ -136,7 +136,7 @@ function strike(a, i) {
 }
 export const shake = v => { if (!G.reduced) G.shake = Math.max(G.shake, v); };
 export function heal(n) { const p = G.player; n = Math.min(Math.round(n), Math.ceil(p.maxHp - p.hp)); if (n < 1) return; p.hp = Math.min(p.maxHp, p.hp + n); number(p.x, 2.6, p.z, '+' + n, 'heal'); }
-export function hurtPlayer(d, src) {
+export function hurtPlayer(d, src) { if (G.god) return false;
   const p = G.player; if (p.iv > 0 || G.mode !== 'play') return false; if (src && sick(src)) d *= .8; d = Math.max(1, Math.round(d * (.9 + R() * .2) - p.def)); p.hp -= d; p.iv = .34; number(p.x, 2.6, p.z, d, 'ow'); sparks(p.x, 1.1, p.z, 0xff3a28, 8, 7); puff(p.x, 1.1, p.z, 0xd01818, 4, 3, { size: .2, life: .3 }); shake(.2); sfx('hurt', .15); G.ui.hurt(); if (src) G.run.killer = src.name;
   if (p.hp <= 0) { if (G.meta.up.breath && !G.run.breath) { G.run.breath = 1; p.hp = p.maxHp / 2; p.iv = 2.5; G.ui.toast('Phoenix circuit', 'The aether restarts your heart, once.'); burst(p, 8, 80, 18); } else { p.hp = 0; G.onEnd(false); } } return true;
 }
@@ -216,6 +216,9 @@ export function schedule() {
   at(1, () => { G.foes.filter(e => !e.champ).forEach(e => { puff(e.x, 1, e.z, 0xd8a850, 3, 3); drop('gem', e.x, e.z, e.xp); e.dead = 1; }); G.foes = G.foes.filter(e => !e.dead); const q = spot(12, 15) || { x: 0, z: 0 }; G.run.lord = spawn(H.lord, q.x, q.z, { lord: 1, hp: H.lordHp }); G.ui.toast(H.lordName, act === 3 ? H.sea ? 'He is part of it now.' : 'He will not let go of the lever.' : 'The Lord of the district has come.'); sfx('roar'); shake(.8); });
   return ev;
 }
+// For the test version's pause menu
+export const toLord = () => { const r = G.run; r.t = HALLS[G.hall].time; r.events = r.events.slice(-1); };
+export const allAbilities = () => { for (const a of ABILITIES) G.run.abil[a.id] = 5; recalc(); };
 export function hurtFoe(e, d, o = {}) {
   if (e.dead) return; const p = G.player; d *= .88 + R() * .24; if (e.shock > 0) d *= 1.2; const crit = !o.dot && chance(p.crit); if (crit) d *= p.critMul; d = Math.max(1, Math.round(d)); e.hp -= d; e.flash = o.dot ? Math.max(e.flash, .35) : 1; G.run.dealt += d; if (!o.dot || chance(.3)) number(e.x, e.h * e.sc, e.z, d, crit ? 'crit' : o.num || (o.spell ? 'spell' : '')); if (!o.dot) { if (G.foes.length < 120 || chance(.4)) { const f = o.from, a = f ? Math.atan2(e.x - f.x, e.z - f.z) : null; o.el === 'chill' ? puff(e.x, e.h * .5, e.z, 0xa8e4ff, crit ? 7 : 3, 6, { k: ICE, size: .12, dir: a, fan: 1.6 }) : sparks(e.x, e.h * .5, e.z, o.el === 'zap' ? 0x60a8ff : 0xffb030, crit ? 8 : 3, crit ? 13 : 9, { dir: a, fan: 1.7 }); } sfx(crit ? 'crit' : 'hit', .05); }
   if (o.push && o.from) { const a = Math.atan2(e.x - o.from.x, e.z - o.from.z), k = (e.lord ? 0 : e.heavy ? .15 : 1) * (1 + p.s.force); e.kx += Math.sin(a) * o.push * k; e.kz += Math.cos(a) * o.push * k; }

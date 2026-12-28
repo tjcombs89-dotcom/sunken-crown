@@ -8,3 +8,5 @@ export const firstTier = LITE ? Math.min(6, +(get(TIER) ?? 1) + (died ? 2 : 0)) 
 if (died) put(TIER, firstTier);
 const live = on => put(LIVE, on ? '1' : null);
 if (!window.__test) { live(!document.hidden); addEventListener('pagehide', () => live(false)); addEventListener('pageshow', () => live(true)); document.addEventListener('visibilitychange', () => live(!document.hidden)); }
+// The test version: everything open, test buttons in the pause menu, and a save of its own. build-apps.sh sets the flag when TEST=1.
+export const TEST = !!window.__unlocked;

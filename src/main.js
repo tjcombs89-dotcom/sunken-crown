@@ -13,11 +13,13 @@ import { Crowd, well, chest } from './models.js';
 import { ui, gearLines, setActions } from './ui.js';
 import { SCENES } from './story.js';
 import { input, initInput, poll, took } from './input.js';
-import { LITE, firstTier, saveTier } from './device.js';
+import { LITE, TEST, firstTier, saveTier } from './device.js';
 import { initAudio, sfx, toggleMute } from './audio.js';
 
 const $ = i => document.getElementById(i), canvas = $('view'), ov = $('over');
 G.meta = loadMeta(); G.ui = ui;
+// Test version: all districts won, all gear at full rank. at: the point in the story the fountain court shows, which follows the last run played.
+if (TEST) { const m = G.meta; m.done = HALLS.map((_, i) => i); m.owned = GEAR.map(g => g.id); for (const g of m.owned) m.rank[g] = RANKS; m.pearls = Math.max(m.pearls, 99999); m.seen = [9.5]; m.at ??= HALF; }
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: LITE, alpha: false, stencil: false, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = LITE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02;
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0a4a78);
@@ -61,19 +63,19 @@ function load(hall, seed) {
 const flameG = new THREE.TorusGeometry(.62, .035, 5, 32);
 const focus = new THREE.Vector3();
 function start(hall) {
-  G.time = 0; G.quake = 0; load(hall, (Math.random() * 1e9) | 0); const m = G.meta, H = HALLS[hall]; G.run = { t: 0, lvl: 1, xp: 0, kills: 0, pearls: 0, dealt: 0, traits: {}, abil: {}, cds: {}, gear: { ...m.loadout }, found: [], rerolls: (m.up.reroll || 0) + 1, pend: [], events: [], lord: null }; G.run.events = CB.schedule();
+  if (TEST) { G.meta.at = hall; saveMeta(); } G.time = 0; G.quake = 0; load(hall, (Math.random() * 1e9) | 0); const m = G.meta, H = HALLS[hall]; G.run = { t: 0, lvl: 1, xp: 0, kills: 0, pearls: 0, dealt: 0, traits: {}, abil: {}, cds: {}, gear: { ...m.loadout }, found: [], rerolls: (m.up.reroll || 0) + 1, pend: [], events: [], lord: null }; G.run.events = CB.schedule();
   CB.makePlayer(m.hero); focus.set(0, 0, 0); G.level.chests.forEach(c => CB.thing('chest', c.x, c.z)); air = LITE || G.reduced || window.__test ? 0 : .62;
   const begin = () => { ui.screen(); $('hud').hidden = false; G.mode = 'play'; ui.toast(H.name, isEnd(hall) ? H.sea ? 'Break the heart of the Engine.' : 'Do not let the hammer fall.' : `Hold out until ${H.lordName} comes, and win the way inward.`); }; if (tells(hall)) { G.mode = 'scene'; ui.scene(hall, begin); } else begin();
 }
 // Each scene plays once by itself
-const tells = at => { const m = G.meta; if (window.__test && !window.__scenes || !SCENES.some(s => s.at === at) || m.seen.includes(at)) return false; m.seen.push(at); saveMeta(); return true; };
+const tells = at => { const m = G.meta; if (window.__test && !window.__scenes || !SCENES.some(s => s.at === at) || m.seen.includes(at) && !(TEST && at !== 9.5)) return false; m.seen.push(at); saveMeta(); return true; };
 let air = LITE ? 0 : 1, seen = false, skipped = 0;
 function home() { G.run = null; G.quake = 0; load(-1, 7); const L = G.level, w = well(), c = chest(); w.position.set(L.door.x, 0, L.door.z); w.rotation.y = Math.PI / 4; w.scale.setScalar(.8); c.position.set(L.vault.x, 0, L.vault.z); c.rotation.y = Math.PI / 4 - .25; c.scale.setScalar(1.55); c.userData.lid.rotation.x = -.9; mesh.add(w, c); air = LITE || seen || window.__test ? 0 : 1; seen = true; pickHero(G.meta.hero); ui.hub(); if (sunk(G.meta) && tells(9.5)) ui.scene(9.5, () => ui.hub()); }
 function pickHero(k) { const h = G.level.heroes.find(o => o.k === k && o.open) || G.level.heroes[0]; G.meta.hero = h.k; if (G.player) scene.remove(G.player.m.root); G.run = { lvl: 1, traits: {}, gear: { ...G.meta.loadout }, abil: {}, cds: {} }; const p = CB.makePlayer(h.k); G.stats = { hp: p.maxHp, dmg: p.dmg, rate: p.rate, speed: p.speed, def: p.def }; G.run = null; p.x = h.x; p.z = h.z; p.ang = p.aim = h.ang; focus.set(0, 0, 0); }
 const project = (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(cam); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; };
 // Everything picked up goes to the chest at the fountain, win or lose. A second copy tempers the first.
 G.onEnd = won => { if (G.mode === 'end' || !G.run) return; const r = G.run, m = G.meta, got = r.pearls + Math.floor(r.t / 12) + (won ? 40 + 20 * G.hall : 0), first = won && !m.done.includes(G.hall); m.pearls += got; m.best = Math.max(m.best, Math.floor(r.t)); m.runs++;
-  const haul = r.found.map(id => { const own = m.owned.includes(id), k = m.rank[id] || 1; if (!own) { m.owned.push(id); m.rank[id] = 1; return [id, 'New']; } if (k < RANKS) { m.rank[id] = k + 1; return [id, `Tempered to ${k + 1}`]; } m.pearls += 25; return [id, 'Sold for 25']; }); if (first) m.done.push(G.hall); saveMeta(); G.mode = 'end'; sfx(won ? 'level' : 'die'); ui.end(won, got, haul, first); };
+  const haul = r.found.map(id => { const own = m.owned.includes(id), k = m.rank[id] || 1; if (!own) { m.owned.push(id); m.rank[id] = 1; return [id, 'New']; } if (k < RANKS) { m.rank[id] = k + 1; return [id, `Tempered to ${k + 1}`]; } m.pearls += 25; return [id, 'Sold for 25']; }); if (first) m.done.push(G.hall); if (TEST && won) { m.at = G.hall + 1; if (isEnd(G.hall)) m.seen = []; } saveMeta(); G.mode = 'end'; sfx(won ? 'level' : 'die'); ui.end(won, got, haul, first); };
 setActions({ picture: d => { if (d) { setTier(Math.max(0, tier + d)); saveTier(tier); warm = 1; } return TIERS.length - tier; }, pictures: TIERS.length, start, home, pickHero, end: G.onEnd });
 
 // ---------- levelling, gear, the well ----------
